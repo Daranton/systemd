@@ -60,7 +60,7 @@ static void send_coredump(int fd, bool end) {
 }
 
 /* The sender runs in a child, so that coredumps larger than the socket buffer can be sent. */
-static int copy_from_socket(void (*sender)(int fd), uint64_t max_size, int *ret_fd) {
+static CoredumpRecordsResult copy_from_socket(void (*sender)(int fd), uint64_t max_size, int *ret_fd) {
         _cleanup_(pidref_done) PidRef pid = PIDREF_NULL;
         _cleanup_close_pair_ int pair[2] = EBADF_PAIR;
         _cleanup_close_ int fd = -EBADF;
@@ -80,16 +80,16 @@ static int copy_from_socket(void (*sender)(int fd), uint64_t max_size, int *ret_
 
         fd = ASSERT_OK(open_tmpfile_unlinkable("/var/tmp", O_RDWR|O_CLOEXEC));
 
-        r = coredump_copy_records(pair[0], fd, max_size);
+        CoredumpRecordsResult result = coredump_copy_records(pair[0], fd, max_size);
 
         /* Close our end first, so a sender that still has data to send for a coredump we stopped reading
          * early doesn't block. */
         pair[0] = safe_close(pair[0]);
         ASSERT_OK(pidref_wait_for_terminate(&pid, /* ret_si= */ NULL));
 
-        if (r >= 0 && ret_fd)
+        if (result >= 0 && ret_fd)
                 *ret_fd = TAKE_FD(fd);
-        return r;
+        return result;
 }
 
 static void assert_chunk(int fd, uint64_t offset, bool zero) {

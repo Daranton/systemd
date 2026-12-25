@@ -147,13 +147,14 @@ static int stream_read_header(RecordStream *s, struct coredump_record_header *re
 
 /* Writes a coredump that the kernel sends as records (COREDUMP_RECORDS) to output_fd, at most max_size
  * bytes of it. Zero records (COREDUMP_SPARSE) become holes, so the zeros are neither transferred nor
- * written. Returns 0 if the whole coredump was written, COREDUMP_RECORDS_TRUNCATED if it was cut off at
- * max_size, COREDUMP_RECORDS_INCOMPLETE if the kernel didn't send all of it, and a negative errno on
- * failure. */
-int coredump_copy_records(int input_fd, int output_fd, uint64_t max_size) {
+ * written. Returns COREDUMP_RECORDS_COMPLETE if the whole coredump was written, COREDUMP_RECORDS_TRUNCATED
+ * if it was cut off at max_size, COREDUMP_RECORDS_INCOMPLETE if the kernel didn't send all of it, and a
+ * negative errno on failure. */
+CoredumpRecordsResult coredump_copy_records(int input_fd, int output_fd, uint64_t max_size) {
         _cleanup_free_ uint8_t *in = NULL, *out = NULL;
         uint64_t offset = 0; /* coredump bytes covered by the records so far */
-        int result = 0, r;
+        CoredumpRecordsResult result = COREDUMP_RECORDS_COMPLETE;
+        int r;
 
         assert(input_fd >= 0);
         assert(output_fd >= 0);

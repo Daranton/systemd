@@ -370,19 +370,26 @@ static int save_external_coredump(
                 log_debug("Limiting core file size to %" PRIu64 " bytes due to cgroup and/or filesystem limits.", max_size);
         }
 
-        if (context->records)
-                r = coredump_copy_records(context->input_fd, fd, max_size);
-        else
+        if (context->records) {
+                CoredumpRecordsResult result = coredump_copy_records(context->input_fd, fd, max_size);
+                if (result < 0)
+                        return log_error_errno(result, "Cannot store coredump of "PID_FMT" (%s): %m",
+                                               context->pidref.pid, context->comm);
+                if (result == COREDUMP_RECORDS_INCOMPLETE)
+                        log_warning("Coredump of "PID_FMT" (%s) is incomplete, the kernel didn't send all of it.",
+                                    context->pidref.pid, context->comm);
+
+                /* An incomplete coredump is kept too, but it wasn't cut off by the size limit. */
+                truncated = result != COREDUMP_RECORDS_COMPLETE;
+                size_limited = result == COREDUMP_RECORDS_TRUNCATED;
+        } else {
                 r = copy_bytes(context->input_fd, fd, max_size, /* copy_flags= */ 0);
-        if (r < 0)
-                return log_error_errno(r, "Cannot store coredump of "PID_FMT" (%s): %m",
-                                       context->pidref.pid, context->comm);
-        /* An incomplete coredump is kept too, but it wasn't cut off by the size limit. */
-        truncated = r > 0;
-        size_limited = context->records ? r == COREDUMP_RECORDS_TRUNCATED : r > 0;
-        if (context->records && r == COREDUMP_RECORDS_INCOMPLETE)
-                log_warning("Coredump of "PID_FMT" (%s) is incomplete, the kernel didn't send all of it.",
-                            context->pidref.pid, context->comm);
+                if (r < 0)
+                        return log_error_errno(r, "Cannot store coredump of "PID_FMT" (%s): %m",
+                                               context->pidref.pid, context->comm);
+
+                truncated = size_limited = r > 0;
+        }
 
         bool allow_user = grant_user_access(fd, context) > 0;
 

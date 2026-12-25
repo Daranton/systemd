@@ -3,8 +3,13 @@
 
 #include "forward.h"
 
-/* Positive return values of coredump_copy_records(), 0 means the whole coredump was written. */
-#define COREDUMP_RECORDS_TRUNCATED  1  /* stopped at max_size */
-#define COREDUMP_RECORDS_INCOMPLETE 2  /* the kernel didn't send all of it */
+typedef enum CoredumpRecordsResult {
+        COREDUMP_RECORDS_COMPLETE,      /* the whole coredump was written */
+        COREDUMP_RECORDS_TRUNCATED,     /* stopped at max_size */
+        COREDUMP_RECORDS_INCOMPLETE,    /* the kernel didn't send all of it */
+        _COREDUMP_RECORDS_RESULT_MAX,
+        _COREDUMP_RECORDS_RESULT_INVALID = -EINVAL,
+        _COREDUMP_RECORDS_RESULT_ERRNO_MAX = -ERRNO_MAX, /* Ensure the whole errno range fits into this enum */
+} CoredumpRecordsResult;
 
-int coredump_copy_records(int input_fd, int output_fd, uint64_t max_size);
+CoredumpRecordsResult coredump_copy_records(int input_fd, int output_fd, uint64_t max_size);
